@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Data — raw files (share via script or link instead)
+data/raw/
+*.csv
+*.xlsx
+*.xls
+*.shp
+*.dbf
+*.shx
+*.prj
+*.cpg
+*.geojson
+*.gpkg
+*.zip
+*.gz
+*.tar
+
+# Exceptions — keep processed outputs you want to track
+!data/processed/.gitkeep
+!outputs/.gitkeep
+
+# IDEs
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Large model outputs / caches
+*.pkl
+*.joblib
+*.h5
+*.hdf5
+*.parquet
+mlruns/
+.cache/
+
+# Logs
+*.log
+logs/
