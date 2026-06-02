@@ -1,0 +1,32 @@
+"0","# What does a 2023 Sejm row look like?"
+"0","elections %>%"
+"0","  filter(ElectionType == ""S"", Year == 2023) %>%"
+"0","  select(AbbreviationInSheet, Option, Votes) %>%"
+"0","  distinct(AbbreviationInSheet, Option) %>%"
+"0","  print(n = 50)"
+"1","[38;5;246m# A tibble: 10 × 2[39m
+"
+"1","   AbbreviationInSheet Option                                
+"
+"1","   [3m[38;5;246m<chr>[39m[23m               [3m[38;5;246m<chr>[39m[23m                                 
+"
+"1","[38;5;250m 1[39m S2023_eligible      [31mNA[39m                                    
+"
+"1","[38;5;250m 2[39m S2023_valid         [31mNA[39m                                    
+"
+"1","[38;5;250m 3[39m S2023_votescast     [31mNA[39m                                    
+"
+"1","[38;5;250m 4[39m S2023BS             2 - liberal                           
+"
+"1","[38;5;250m 5[39m S2023KO             2 - liberal                           
+"
+"1","[38;5;250m 6[39m S2023KONF           2a - liberal/right-wing               
+"
+"1","[38;5;250m 7[39m S2023NL             4 - left-wing                         
+"
+"1","[38;5;250m 8[39m S2023PIS            1 - right-wing                        
+"
+"1","[38;5;250m 9[39m S2023PJN            1 - right-wing                        
+"
+"1","[38;5;250m10[39m S2023TD             2b - liberal/people's (rural-agrarian)
+"

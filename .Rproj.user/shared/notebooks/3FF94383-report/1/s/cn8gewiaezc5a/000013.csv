@@ -1,0 +1,8 @@
+"0","# Get district names from elections data"
+"0","district_names <- elections %>%"
+"0","  select(NumberSejm41, NameSejm41) %>%"
+"0","  distinct()"
+"0",""
+"0","# Check least connected"
+"0","district_names %>%"
+"0","  filter(NumberSejm41 %in% c(""09"", ""19"", ""41""))"

@@ -1,0 +1,13 @@
+"0","# Check what TERYT codes we have
+head(communes)
+"
+"0",""
+"0","# This gives us commune → Sejm district mapping"
+"0","# We can aggregate powiat BDL data using the first 4 digits of TERYT6"
+"0","communes <- communes %>%"
+"0","  mutate(TERYT4_powiat = str_sub(TERYT6_2024, 1, 4))"
+"0",""
+"0","# How many unique powiats map to each Sejm district?"
+"0","communes %>%"
+"0","  group_by(NumberSejm41) %>%"
+"0","  summarise(n_powiats = n_distinct(TERYT4_powiat))"

@@ -1,0 +1,12 @@
+"0","# Get Sejm district number for each Senate district from communes crosswalk
+crosswalk <- communes %>%
+  select(NumberSenat94, NumberSejm41) %>%
+  distinct() %>%
+  mutate(NumberSenat94 = str_pad(NumberSenat94, 3, pad = ""0""))
+"
+"1","[1m[33mError[39m in `mutate()`:[22m
+[38;5;232m[36mℹ[38;5;232m In argument: `NumberSenat94 = str_pad(NumberSenat94, 3, pad = ""0"")`.[39m
+[1mCaused by error in `str_pad()`:[22m
+[33m![39m nie udało się znaleźć funkcji 'str_pad'
+[90mRun `]8;;x-r-run:rlang::last_trace()rlang::last_trace()]8;;` to see where the error occurred.[39m
+"

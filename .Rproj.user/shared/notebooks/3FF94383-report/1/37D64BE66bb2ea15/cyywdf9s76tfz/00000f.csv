@@ -1,0 +1,4 @@
+"0","# Look at the Communes2024 sheet - may have the crosswalk"
+"0","communes <- read_excel(""../data/raw/GeoElections Poland 1.0 dataset.xlsx"","
+"0","                       sheet = ""Communes2024"")"
+"0","head(communes)"

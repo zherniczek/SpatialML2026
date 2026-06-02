@@ -1,0 +1,4 @@
+"0",""
+"0","# Check most connected"
+"0","district_names %>%"
+"0","  filter(NumberSejm41 %in% c(""11"", ""16"", ""18"", ""33""))"
