@@ -64,3 +64,5 @@ mlruns/
 # Logs
 *.log
 logs/
+.Rproj.user
+.positai

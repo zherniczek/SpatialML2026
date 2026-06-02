@@ -1,0 +1,265 @@
+---
+title: "Beyond the historical: spatial voting typologies in Poland"
+author: "Zuzanna Herniczek, Weidong Bai"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+---
+
+```{r packages, warning=FALSE}
+library(sf)
+library(readxl)
+library(dplyr)
+library(ggplot2)
+library(spdep)
+library(tidyr)
+```
+
+## Data preparation
+
+First step of setting up for the analysis is loading the data. A shapefile is a geogrpahic file format, that stores polygon shapes. In our case the polygons will be the boundries of Polish electoral districts drwan on a map. The code below loads the data into R as a dataframe, where each row is a geo region with a shape attached. 
+
+The dataset only contains Senate district boundries (94 polygons), which we will later dissolve into 41 Sejm districts.
+
+```{r loading raw data}
+getwd()
+
+# shapefile
+senate <- st_read("../data/raw/GeoElections Poland 1.0 dataset SHP/SenateDistricts41.shp")
+
+# election data
+elections <- read_excel(
+  "../data/raw/GeoElections Poland 1.0 dataset.xlsx",
+  sheet = "GeoElections Poland 1.0 data"
+)
+
+```
+
+The election data contains a mapping, where each Senate district belongs to a Sejm district. We extract that lookup table, fix ivalid geometries in the shapefile and then join the lookup onto the shapefile and merge polygons by Sejm district.
+
+```{r building Sejm district shapefile}
+
+sejm_lookup <- elections %>%
+  select(NumberSejm41, NumberSenate94) %>%
+  distinct()
+
+senate_fixed <- st_make_valid(senate)
+
+sejm_41 <- senate_fixed %>%
+  left_join(sejm_lookup, by = c("NumberSena" = "NumberSenate94")) %>%
+  group_by(NumberSejm41) %>%
+  summarise(geometry = st_union(geometry), .groups = "drop")
+```
+
+To verify everything is working as it should, we run two simple checks. nrow() confirms the count, which should be 41 and plot() gives a visual sanity check.
+
+```{r verify}
+nrow(sejm_41)
+plot(sejm_41)
+```
+
+## 2023 Election Results
+
+```{r 2023 elections}
+
+elections %>%
+  filter(ElectionType == "S", Year == 2023) %>%
+  select(AbbreviationInSheet, Option, Votes) %>%
+  distinct(AbbreviationInSheet, Option) %>%
+  print(n = 50)
+```
+
+For the purpose of our analysis we will focus on the 2023 Sejm election. The 2023 election data is separated into two components: party vote counts (7 committees: BS, KO, KONF, NL, PIS, PJN, TD) and turnout statistics (eligible voters, votes cast, valid votes).
+
+The data was aggregated from Senate sub-district level to the Sejm constituency level by summing row vote counts. We reshape the results into wide format and calculate vote shares were calculated as percentages of valid votes cast for each party. In the end we produced a spatial dataframe of 41 features.
+
+```{r filtering results}
+
+party_2023 <- elections %>%
+  filter(ElectionType == "S",
+         Year == 2023,
+         !is.na(Option)) %>%
+  group_by(NumberSejm41, AbbreviationInSheet) %>%
+  summarise(Votes = sum(Votes, na.rm = TRUE), .groups = "drop") %>%
+  pivot_wider(names_from = AbbreviationInSheet, values_from = Votes)
+
+turnout_2023 <- elections %>%
+  filter(ElectionType == "S",
+         Year == 2023,
+         is.na(Option)) %>% 
+  group_by(NumberSejm41, AbbreviationInSheet) %>%
+  summarise(Votes = sum(Votes, na.rm = TRUE), .groups = "drop") %>%
+  pivot_wider(names_from = AbbreviationInSheet, values_from = Votes)
+
+results_2023 <- party_2023 %>%
+  left_join(turnout_2023, by = "NumberSejm41") %>%
+  mutate(
+    across(S2023BS:S2023TD, 
+           ~ . / S2023_valid * 100, 
+           .names = "{.col}_pct"),
+    turnout_pct = S2023_votescast / S2023_eligible * 100
+  )
+
+sejm_map <- sejm_41 %>%
+  left_join(results_2023, by = "NumberSejm41")
+
+nrow(sejm_map)
+any(is.na(sejm_map$S2023KO_pct))
+```
+
+### Explanatory Data Analysis
+
+To visualise the geo distribution of electoral support, maps were made for each of the five main oarties contesting the 2023 Sejm election: KO (Civic Coalition), PiS (Law & Justice), TD (Third Way), Lewica (Left), and Konfederacja. Vote share was calculated as a percentage of valid votes cast within each of the Sejm constituencies.
+
+```{r maps}
+
+party_map <- function(col, title, color) {
+  ggplot(sejm_map) +
+    geom_sf(aes(fill = .data[[col]]), color = "white", linewidth = 0.3) +
+    scale_fill_gradient(low = "#f5f5f5", high = color,
+                        name = "Vote share (%)") +
+    labs(
+      title = title,
+      subtitle = "2023 Polish parliamentary election",
+      caption = "Source: GeoElections Poland 1.0"
+    ) +
+    theme_void() +
+    theme(
+      plot.title = element_text(face = "bold", size = 14),
+      plot.subtitle = element_text(size = 10, color = "grey40"),
+      legend.position = "right"
+    )
+}
+
+# One map per party
+party_map("S2023KO_pct",   "KO (Civic Coalition)",  "#2980b9")
+party_map("S2023PIS_pct",  "PiS (Law & Justice)",   "#c0392b")
+party_map("S2023TD_pct",   "TD (Third Way)",         "#27ae60")
+party_map("S2023NL_pct",   "Lewica (Left)",          "#8e44ad")
+party_map("S2023KONF_pct", "Konfederacja",            "#e67e22")
+
+```
+
+The maps reveal a clear spatial pattern and a geographic polarisation in Polish voting behaviour. KO support is concentrated in the nortwest of the country, particularly in constituencies surrounding the major western cities, like Wrocław, Poznań, Gdańsk and Szczecin. These regions have stronger historical ties to Western Europe and are characterised by higher urbanisation and above-average education level.
+
+An inverse pattern can be observed in PiS support, with better results in southeast and eastern regions of the country. This right-wing party performs better in rural areas with more traditional and conservative beliefs. 
+
+This urban-rural, west-east divide is a well-documented phenomenon of Polish electoral geography, and these latest results confirm its persistance. 
+
+The remaining parties how more diffuse geographic patterns. Third Way shows stronger performance in the constituencies near the eastern border, but has some bastions in other parts of the country as well. Lewica's support is concetrated in larger urban centers, meanwhile Konfederacja shows moderate support in the whole country with higher support in the east.
+
+### Spatial Aurocorrelation
+
+In order to confirm what we see on the maps, that neighbouring constituencies tend to vote similarly, Global Moran's I was calculated for each of the five main parties. In order to do that we need to build a spatial weights matrix - two constituencies are considered neighbours if they share any boundary point, including corners.
+
+```{r neighbour structure}
+
+neighbours <- poly2nb(sejm_41, queen = TRUE)
+summary(neighbours)
+```
+
+There are 41 regions and 202 neighbour links total. On average each constituency has 4.9 neighbours. The loneliest ones only have two neighbours, while most connected ones have eight.
+
+```{r distribution}
+
+district_names <- elections %>%
+  select(NumberSejm41, NameSejm41) %>%
+  distinct()
+
+district_names %>%
+  filter(NumberSejm41 %in% c("09", "19", "41"))
+
+district_names %>%
+  filter(NumberSejm41 %in% c("11", "16", "18", "33"))
+```
+
+The least connected are Łódź and Warszawa - large cities, that are essentially "islands", surrounded by fewer but larger rural districts, as well as Szczecin, which makes geographical sense, scince it's in the nortwest corner of Poland, bordered by Germany and the Baltic sea.
+
+Most connected are Sieradz, Płock, Siedlce and Kielce, small central constituencies, which makes sense, as they have more nieghbours in all directions.
+
+```{r morans I }
+# Convert neighbours to weights matrix
+weights <- nb2listw(neighbours, style = "W")  # W = row-standardised
+
+# Run Moran's I for each party
+moran.test(sejm_map$S2023KO_pct, weights)
+moran.test(sejm_map$S2023PIS_pct, weights)
+moran.test(sejm_map$S2023TD_pct, weights)
+moran.test(sejm_map$S2023NL_pct, weights)
+moran.test(sejm_map$S2023KONF_pct, weights)
+```
+
+All five parties showed statistically significant spatial autocorrelation, with p-value lower than 0.05. For KO, PiS and TD results show strong clustering. Moran's I statistic ranges from -1 (perfect dispersion) to 1 (perfect clustering), with 0 meaning random.
+
+KO has by far the strongest clustering (I = 0.491), meaning it's support is the most geographically concentrated, consistent with the nortwest stronghold shown on the map. Konfederacja is the most spatially diffuse (I = 0.197), which tells us it draws voters across different geographic contexts. 
+
+These results directly confirm the first research hypothesis: Polish voting behaviour displays strong and statistically significant spatial autocorrelation, with adjacent constituencies tending to vote similarly.
+
+
+### Local Spatial Autocorrelation
+
+While Global Moran's I can confirm the presence of spatial autocorrelation across Poland as a whole, we also computed Local Indicators of Spatial Association (LISA) to identify where these clusters are located.
+
+Local Moran's I was calculated for each of the five main parties and constituencies classified into four cluster types: High-High (high support surrounded by high support neighbours), Low-Low (low support surrounded by low support neighbours), High-Low (isolated stronghold), and Low-High (isolated weak zone). Constituencies where the local statistic was not statistically significant (p > 0.05) were left unclassified.
+
+```{r local moran}
+compute_local_moran <- function(var, label) {
+  lm <- localmoran(sejm_map[[var]], weights)
+  
+  scaled  <- scale(sejm_map[[var]])[, 1]
+  lag     <- lag.listw(weights, scaled)
+  p_value <- lm[, 5]
+  
+  sejm_map[[paste0(label, "_cluster")]] <<- case_when(
+    p_value > 0.05           ~ "Not significant",
+    scaled > 0 & lag > 0     ~ "High-High",
+    scaled < 0 & lag < 0     ~ "Low-Low",
+    scaled > 0 & lag < 0     ~ "High-Low",
+    scaled < 0 & lag > 0     ~ "Low-High"
+  )
+}
+
+compute_local_moran("S2023KO_pct",   "KO")
+compute_local_moran("S2023PIS_pct",  "PIS")
+compute_local_moran("S2023TD_pct",   "TD")
+compute_local_moran("S2023NL_pct",   "NL")
+compute_local_moran("S2023KONF_pct", "KONF")
+
+plot_local_moran <- function(label, title) {
+  ggplot(sejm_map) +
+    geom_sf(aes(fill = .data[[paste0(label, "_cluster")]]),
+            color = "white", linewidth = 0.3) +
+    scale_fill_manual(values = c(
+      "High-High"       = "#c0392b",
+      "Low-Low"         = "#2980b9",
+      "High-Low"        = "#e67e22",
+      "Low-High"        = "#27ae60",
+      "Not significant" = "#f0f0f0"
+    ), name = "Cluster type") +
+    labs(
+      title = paste("Local Moran's I:", title),
+      subtitle = "2023 Polish parliamentary election",
+      caption = "Source: GeoElections Poland 1.0"
+    ) +
+    theme_void() +
+    theme(
+      plot.title = element_text(face = "bold", size = 14),
+      plot.subtitle = element_text(size = 10, color = "grey40")
+    )
+}
+
+plot_local_moran("KO",   "KO (Civic Coalition)")
+plot_local_moran("PIS",  "PiS (Law & Justice)")
+plot_local_moran("TD",   "TD (Third Way)")
+plot_local_moran("NL",   "Lewica (Left)")
+plot_local_moran("KONF", "Konfederacja")
+```
+
+KO and PiS display the clearest clustering patterns, which also mirror each other. In the northwest region, near the Baltic sea, KO shows High-High constituencies, meanwhile PiS clusters in that zone are Low-Low. Southeast regions show up as High-High clusters for PiS and Low-Low for KO. The near-perfect inversion between KO and PiS cluster maps is the most striking finding of the exploratory analysis, confirming that Polish electoral geography is bipolar along a northwest-southeast axis.
+
+From the maps we could also draw conclusions that TD, as a rural-agrarian party, shows High-High clustering in the southeastern corner reflecting its strength in agricultural eastern constituencies. In that same region Lewica presents a Low-Low zone and no High-High clusters across the country, indicating that while the party draws urban support it lacks a spatially coherent stronghold. Konfederacja shows the most spread out pattern, with High-High clusters appearqing along the eastern border, possibly reflecting heightened nationalist sentiment in constituencies proximate to Ukraine.
+
+
